@@ -12,6 +12,37 @@ CATEGORY_COLORS = {
     "개인": ("#dcfce7", "#15803d"),
     "공부": ("#f3e8ff", "#7e22ce"),
 }
+AUTO_OPTION = "자동 분류"
+CATEGORY_OPTIONS = [AUTO_OPTION] + CATEGORIES
+
+KEYWORD_MAP = {
+    "업무": [
+        "회의", "보고서", "프로젝트", "미팅", "업무", "메일", "이메일", "발표",
+        "계약", "출장", "결재", "마감", "고객", "클라이언트", "기획", "회사",
+        "사무실", "팀장", "협업", "야근",
+    ],
+    "공부": [
+        "공부", "시험", "강의", "과제", "숙제", "스터디", "독서", "논문",
+        "수업", "학교", "학원", "자격증", "토익", "영어", "코딩", "강좌",
+        "복습", "예습",
+    ],
+    "개인": [
+        "운동", "병원", "약속", "여행", "쇼핑", "청소", "빨래", "가족",
+        "친구", "생일", "취미", "헬스", "장보기", "산책", "휴식",
+    ],
+}
+
+
+def classify_category(text):
+    lowered = text.lower()
+    scores = {category: 0 for category in CATEGORIES}
+    for category, keywords in KEYWORD_MAP.items():
+        for keyword in keywords:
+            if keyword.lower() in lowered:
+                scores[category] += 1
+    best_category = max(scores, key=scores.get)
+    return best_category if scores[best_category] > 0 else "개인"
+
 
 st.set_page_config(page_title="My Todo", page_icon="✅")
 
@@ -108,12 +139,20 @@ with st.form("add_form", clear_on_submit=True):
     new_text = cols[0].text_input(
         "할 일", placeholder="할 일을 입력하세요", label_visibility="collapsed"
     )
-    new_category = cols[1].selectbox(
-        "카테고리", CATEGORIES, index=CATEGORIES.index("개인"), label_visibility="collapsed"
+    new_category_choice = cols[1].selectbox(
+        "카테고리", CATEGORY_OPTIONS, index=0, label_visibility="collapsed"
     )
     submitted = cols[2].form_submit_button("추가", use_container_width=True)
+    st.caption("카테고리를 '자동 분류'로 두면 할 일 내용의 키워드를 보고 업무/개인/공부 중 하나로 자동 지정합니다.")
     if submitted:
-        add_todo(new_text, new_category)
+        trimmed = new_text.strip()
+        if trimmed:
+            if new_category_choice == AUTO_OPTION:
+                resolved_category = classify_category(trimmed)
+                st.toast(f"'{resolved_category}' 카테고리로 자동 분류되었습니다.")
+            else:
+                resolved_category = new_category_choice
+            add_todo(trimmed, resolved_category)
 
 # 카테고리 필터
 filter_options = ["전체"] + CATEGORIES
